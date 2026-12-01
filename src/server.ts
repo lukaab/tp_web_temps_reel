@@ -1,5 +1,5 @@
 import cors from "cors";
-import express from "express";
+import express, { type Response } from "express";
 import { Config, JsonDB } from "node-json-db";
 
 type User = {
@@ -38,10 +38,32 @@ type UpdateStatusBody = {
 
 const app = express();
 const db = new JsonDB(new Config("data/db", true, true, "/"));
+const clients = new Set<Response>();
+let eventId = 0;
+
+function broadcast(event: string, data: unknown) {
+  const message = `id: ${++eventId}\nevent: ${event}\ndata: ${JSON.stringify(data)}\n\n`;
+
+  for (const client of clients) {
+    client.write(message);
+  }
+}
 
 app.use(cors());
 app.use(express.json());
 app.use(express.static("public"));
+
+app.get("/events", (_req, res) => {
+  res.writeHead(200, {
+    "Content-Type": "text/event-stream",
+    "Cache-Control": "no-cache",
+    Connection: "keep-alive",
+  });
+  res.flushHeaders();
+
+  clients.add(res);
+  res.on("close", () => clients.delete(res));
+});
 
 app.get("/users", async (_req, res) => {
   const users = await db.getObject<User[]>("/users");
@@ -109,6 +131,9 @@ app.post("/orders", async (req, res) => {
   await db.push("/products", products);
   await db.push("/orders", orders);
 
+  broadcast("order-created", order);
+  broadcast("stock-changed", product);
+
   res.status(201).json(order);
 });
 
@@ -141,6 +166,7 @@ app.patch("/orders/:id/status", async (req, res) => {
 
   order.status = body.status;
   await db.push("/orders", orders);
+  broadcast("order-status-changed", order);
 
   if (order.status === "shipped") {
     setTimeout(async () => {
@@ -150,6 +176,7 @@ app.patch("/orders/:id/status", async (req, res) => {
       if (currentOrder?.status === "shipped") {
         currentOrder.status = "delivered";
         await db.push("/orders", currentOrders);
+        broadcast("order-status-changed", currentOrder);
       }
     }, 20_000);
   }
@@ -186,6 +213,9 @@ app.patch("/orders/:id/cancel", async (req, res) => {
 
   await db.push("/orders", orders);
   await db.push("/products", products);
+
+  broadcast("order-cancelled", order);
+  broadcast("stock-changed", product);
 
   res.json(order);
 });
