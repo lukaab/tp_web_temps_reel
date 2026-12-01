@@ -80,6 +80,23 @@ app.get("/orders", async (_req, res) => {
   res.json(orders);
 });
 
+app.get("/orders/:id", async (req, res) => {
+  const id = Number(req.params.id);
+
+  if (!Number.isInteger(id) || id <= 0) {
+    return res.status(400).json({ error: "Identifiant invalide" });
+  }
+
+  const orders = await db.getObject<Order[]>("/orders");
+  const order = orders.find((item) => item.id === id);
+
+  if (!order) {
+    return res.status(404).json({ error: "Commande introuvable" });
+  }
+
+  res.json(order);
+});
+
 app.post("/orders", async (req, res) => {
   const body = req.body as CreateOrderBody | null | undefined;
 
