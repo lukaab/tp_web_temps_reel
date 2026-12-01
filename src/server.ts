@@ -32,6 +32,10 @@ type CreateOrderBody = {
   quantity?: unknown;
 };
 
+type UpdateStatusBody = {
+  status?: unknown;
+};
+
 const app = express();
 const db = new JsonDB(new Config("data/db", true, true, "/"));
 
@@ -106,6 +110,84 @@ app.post("/orders", async (req, res) => {
   await db.push("/orders", orders);
 
   res.status(201).json(order);
+});
+
+app.patch("/orders/:id/status", async (req, res) => {
+  const id = Number(req.params.id);
+  const body = req.body as UpdateStatusBody | null | undefined;
+
+  if (!Number.isInteger(id) || id <= 0) {
+    return res.status(400).json({ error: "Identifiant invalide" });
+  }
+
+  if (!body || (body.status !== "shipped" && body.status !== "delivered")) {
+    return res.status(400).json({ error: "Statut invalide" });
+  }
+
+  const orders = await db.getObject<Order[]>("/orders");
+  const order = orders.find((item) => item.id === id);
+
+  if (!order) {
+    return res.status(404).json({ error: "Commande introuvable" });
+  }
+
+  const transitionAllowed =
+    (order.status === "preparing" && body.status === "shipped") ||
+    (order.status === "shipped" && body.status === "delivered");
+
+  if (!transitionAllowed) {
+    return res.status(400).json({ error: "Transition interdite" });
+  }
+
+  order.status = body.status;
+  await db.push("/orders", orders);
+
+  if (order.status === "shipped") {
+    setTimeout(async () => {
+      const currentOrders = await db.getObject<Order[]>("/orders");
+      const currentOrder = currentOrders.find((item) => item.id === id);
+
+      if (currentOrder?.status === "shipped") {
+        currentOrder.status = "delivered";
+        await db.push("/orders", currentOrders);
+      }
+    }, 20_000);
+  }
+
+  res.json(order);
+});
+
+app.patch("/orders/:id/cancel", async (req, res) => {
+  const id = Number(req.params.id);
+
+  if (!Number.isInteger(id) || id <= 0) {
+    return res.status(400).json({ error: "Identifiant invalide" });
+  }
+
+  const orders = await db.getObject<Order[]>("/orders");
+  const products = await db.getObject<Product[]>("/products");
+  const order = orders.find((item) => item.id === id);
+
+  if (!order) {
+    return res.status(404).json({ error: "Commande introuvable" });
+  }
+
+  if (order.status !== "preparing") {
+    return res.status(400).json({ error: "Annulation interdite" });
+  }
+
+  const product = products.find((item) => item.id === order.productId);
+  if (!product) {
+    return res.status(404).json({ error: "Produit introuvable" });
+  }
+
+  order.status = "cancelled";
+  product.stock += order.quantity;
+
+  await db.push("/orders", orders);
+  await db.push("/products", products);
+
+  res.json(order);
 });
 
 const PORT = Number(process.env.PORT) || 3000;
