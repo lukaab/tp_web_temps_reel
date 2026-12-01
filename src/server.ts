@@ -26,6 +26,12 @@ type Order = {
   createdAt: string;
 };
 
+type CreateOrderBody = {
+  userId?: unknown;
+  productId?: unknown;
+  quantity?: unknown;
+};
+
 const app = express();
 const db = new JsonDB(new Config("data/db", true, true, "/"));
 
@@ -46,6 +52,60 @@ app.get("/products", async (_req, res) => {
 app.get("/orders", async (_req, res) => {
   const orders = await db.getObject<Order[]>("/orders");
   res.json(orders);
+});
+
+app.post("/orders", async (req, res) => {
+  const body = req.body as CreateOrderBody | null | undefined;
+
+  if (
+    !body ||
+    typeof body.userId !== "number" ||
+    typeof body.productId !== "number" ||
+    typeof body.quantity !== "number" ||
+    !Number.isInteger(body.userId) ||
+    !Number.isInteger(body.productId) ||
+    !Number.isInteger(body.quantity) ||
+    body.userId <= 0 ||
+    body.productId <= 0 ||
+    body.quantity <= 0
+  ) {
+    return res.status(400).json({ error: "Données invalides" });
+  }
+
+  const users = await db.getObject<User[]>("/users");
+  const products = await db.getObject<Product[]>("/products");
+  const orders = await db.getObject<Order[]>("/orders");
+
+  const user = users.find((item) => item.id === body.userId);
+  if (!user) {
+    return res.status(404).json({ error: "Utilisateur introuvable" });
+  }
+
+  const product = products.find((item) => item.id === body.productId);
+  if (!product) {
+    return res.status(404).json({ error: "Produit introuvable" });
+  }
+
+  if (product.stock < body.quantity) {
+    return res.status(400).json({ error: "Stock insuffisant" });
+  }
+
+  const order: Order = {
+    id: orders.length + 1,
+    userId: body.userId,
+    productId: body.productId,
+    quantity: body.quantity,
+    status: "preparing",
+    createdAt: new Date().toISOString(),
+  };
+
+  product.stock -= body.quantity;
+  orders.push(order);
+
+  await db.push("/products", products);
+  await db.push("/orders", orders);
+
+  res.status(201).json(order);
 });
 
 const PORT = Number(process.env.PORT) || 3000;

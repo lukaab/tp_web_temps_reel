@@ -1,34 +1,43 @@
 {
-  "users": [
-    {
-      "id": 1,
-      "name": "Alice boudi",
-      "username": "alice",
-      "email": "alice@yahoo.com"
-    },
-    {
-      "id": 2,
-      "name": "Bob bouda",
-      "username": "bob",
-      "email": "bob@gmail.com"
-    }
-  ],
-  "products": [
-    {
-      "id": 1,
-      "name": "Clavier",
-      "stock": 10
-    },
-    {
-      "id": 2,
-      "name": "Souris",
-      "stock": 15
-    },
-    {
-      "id": 3,
-      "name": "Casque",
-      "stock": 8
-    }
-  ],
-  "orders": []
+    "users": [
+        {
+            "id": 1,
+            "name": "Alice boudi",
+            "username": "alice",
+            "email": "alice@yahoo.com"
+        },
+        {
+            "id": 2,
+            "name": "Bob bouda",
+            "username": "bob",
+            "email": "bob@gmail.com"
+        }
+    ],
+    "products": [
+        {
+            "id": 1,
+            "name": "Clavier",
+            "stock": 8
+        },
+        {
+            "id": 2,
+            "name": "Souris",
+            "stock": 15
+        },
+        {
+            "id": 3,
+            "name": "Casque",
+            "stock": 8
+        }
+    ],
+    "orders": [
+        {
+            "id": 1,
+            "userId": 1,
+            "productId": 1,
+            "quantity": 2,
+            "status": "preparing",
+            "createdAt": "2026-12-01T13:53:30.329Z"
+        }
+    ]
 }
